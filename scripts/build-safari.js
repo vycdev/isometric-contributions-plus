@@ -163,11 +163,11 @@ function buildParcel() {
     'parcel',
     'build',
     'src/manifest.json',
+    // Safari clears dist before the build. Parcel must write every bundle.
+    '--no-cache',
     // Inline source maps would ship to users and be parsed on every page.
     '--no-source-maps'
   ])
-  // Firefox packaging rewrites the output manifest. Clear it before Parcel
-  // can reuse that cached output for Safari.
   fs.rmSync(distDir, { recursive: true, force: true })
   console.log('Running Parcel build...\n')
   execFileSync(...command, { cwd: rootDir, stdio: 'inherit' })

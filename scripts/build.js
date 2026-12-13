@@ -47,6 +47,8 @@ function runParcelBuild() {
       'parcel',
       'build',
       'src/manifest.json',
+      // Packaging clears dist before the build. Parcel must write every bundle.
+      '--no-cache',
       // Inline source maps would ship to users and be parsed on every page.
       '--no-source-maps'
     ]),
