@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { pnpmCommand } from './pnpm.js'
 
-test('Safari resources include the popup after a Firefox build', () => {
+test('browser packaging regenerates output when Parcel misses file deletions', () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'browser build order '))
   try {
@@ -26,7 +26,35 @@ test('Safari resources include the popup after a Firefox build', () => {
       'safari/Isometric Contributions/Isometric Contributions Extension/Resources'
     )
     fs.mkdirSync(resources, { recursive: true })
-    execFileSync(...pnpmCommand(['run', 'build:firefox']), { cwd: dir })
+    execFileSync(...pnpmCommand(['run', 'build']), { cwd: dir })
+
+    // Keep a real Parcel cache and simulate a watcher that misses the output
+    // deletions when the packaging scripts clear dist.
+    fs.writeFileSync(
+      path.join(dir, 'parcel-watcher.cjs'),
+      `const { createRequire } = require('node:module')
+const parcelRequire = createRequire(require.resolve('parcel'))
+const coreRequire = createRequire(parcelRequire.resolve('@parcel/core'))
+coreRequire('@parcel/fs').NodeFS.prototype.getEventsSince = async () => []
+`
+    )
+    const options = {
+      cwd: dir,
+      env: {
+        ...process.env,
+        NODE_OPTIONS: [
+          process.env.NODE_OPTIONS,
+          '--require=./parcel-watcher.cjs'
+        ]
+          .filter(Boolean)
+          .join(' ')
+      }
+    }
+    execFileSync(...pnpmCommand(['run', 'build:all']), options)
+    for (const browser of ['chrome', 'edge', 'firefox']) {
+      const artifact = `artifacts/isometric-contributions-plus-${browser}.zip`
+      assert.ok(fs.statSync(path.join(dir, artifact)).size > 0, artifact)
+    }
     const manifestFile = path.join(dir, 'dist/manifest.json')
     assert.equal(JSON.parse(fs.readFileSync(manifestFile)).manifest_version, 2)
     // Bundles ship without source maps but keep the dependency's notice.
@@ -43,9 +71,10 @@ test('Safari resources include the popup after a Firefox build', () => {
       /^\/\*!\r?\n \* obelisk\.js[\s\S]*?MIT licensed/
     )
 
-    execFileSync(...pnpmCommand(['run', 'build:safari', '--resources-only']), {
-      cwd: dir
-    })
+    execFileSync(
+      ...pnpmCommand(['run', 'build:safari', '--resources-only']),
+      options
+    )
     const manifest = JSON.parse(fs.readFileSync(manifestFile))
     assert.equal(manifest.manifest_version, 3)
     assert.ok(manifest.action.default_popup)
