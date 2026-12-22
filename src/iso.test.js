@@ -140,6 +140,22 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+it.each([
+  { days: [day('2024-01-01', 0), day('2024-01-02', 12)], average: 6 },
+  { days: [day('2024-01-01', 5)], average: 5 },
+  { days: [day('2024-01-01', 0)], average: 0 }
+])(
+  'shows an average of $average per day for the displayed dates',
+  async ({ days, average }) => {
+    window.history.replaceState(null, '', '/')
+    showCalendar(days)
+    await import('./iso.js')
+
+    const stats = document.querySelector('.ic-cubes-view')
+    expect(stats.textContent).toContain(`Average: ${average} / day`)
+  }
+)
+
 const outlierCalendar = () => [
   day('2024-01-01', 0),
   day('2024-01-02', 10),

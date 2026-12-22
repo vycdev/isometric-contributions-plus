@@ -480,8 +480,8 @@ const loadStats = () => {
   datesTotal = `${dateFormat.format(firstDay)} → ${dateLast}`
 
   // Average contributions per day
-  const dayDifference = datesDayDifference(firstDay, lastDay)
-  averageCount = precisionRound(yearTotal / dayDifference, 2)
+  const calendarDays = datesDayDifference(firstDay, lastDay) + 1
+  averageCount = precisionRound(yearTotal / calendarDays, 2)
 
   // Best day
   dateBest = bestDay ? dateFormat.format(bestDay) : 'No activity found'
